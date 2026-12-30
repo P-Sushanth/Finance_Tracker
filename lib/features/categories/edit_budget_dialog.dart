@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/utils/currency_formatter.dart';
 import '../../shared/models/category_model.dart';
 import '../budget/budget_controller.dart';
 
 class EditBudgetDialog extends StatefulWidget {
   final BudgetController controller;
   final CategoryModel? categoryToEdit;
+  final CategoryType? initialType;
 
   const EditBudgetDialog({
     super.key,
     required this.controller,
     this.categoryToEdit,
+    this.initialType,
   });
 
   @override
@@ -28,10 +31,17 @@ class _EditBudgetDialogState extends State<EditBudgetDialog> {
     _nameController = TextEditingController(text: widget.categoryToEdit?.name ?? '');
     _budgetController = TextEditingController(
       text: widget.categoryToEdit != null && widget.categoryToEdit!.budgetLimit > 0
-          ? widget.categoryToEdit!.budgetLimit.toStringAsFixed(0)
+          ? CurrencyFormatter.formatNumberString(
+              widget.categoryToEdit!.budgetLimit.truncateToDouble() ==
+                      widget.categoryToEdit!.budgetLimit
+                  ? widget.categoryToEdit!.budgetLimit.toStringAsFixed(0)
+                  : widget.categoryToEdit!.budgetLimit.toStringAsFixed(2),
+            )
           : '',
     );
-    _selectedType = widget.categoryToEdit?.type ?? CategoryType.expense;
+    _selectedType = widget.categoryToEdit?.type ??
+        widget.initialType ??
+        CategoryType.expense;
   }
 
   @override
@@ -164,7 +174,9 @@ class _EditBudgetDialogState extends State<EditBudgetDialog> {
                 color: isDark ? Colors.white : AppColors.textPrimaryLight,
               ),
               decoration: InputDecoration(
-                labelText: _selectedType == CategoryType.investment ? 'Target Goal (₹)' : 'Monthly Budget (₹)',
+                labelText: _selectedType == CategoryType.investment
+                    ? 'Target Goal (${widget.controller.currencySymbol})'
+                    : 'Monthly Budget (${widget.controller.currencySymbol})',
                 labelStyle: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,

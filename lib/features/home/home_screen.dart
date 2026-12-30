@@ -24,12 +24,13 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   String _envelopeTab = 'expenses'; // 'expenses' or 'growth'
 
-  void _openEditBudgetModal([CategoryModel? category]) {
+  void _openEditBudgetModal([CategoryModel? category, CategoryType? initialType]) {
     showDialog(
       context: context,
       builder: (_) => EditBudgetDialog(
         controller: widget.controller,
         categoryToEdit: category,
+        initialType: initialType,
       ),
     );
   }
@@ -534,7 +535,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         : const Color(0xFFEAE7DF),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  onPressed: () => _openEditBudgetModal(),
+                  onPressed: () => _openEditBudgetModal(
+                    null,
+                    _envelopeTab == 'growth' ? CategoryType.investment : CategoryType.expense,
+                  ),
                   icon: const Icon(Icons.add_rounded, size: 16, color: AppColors.sage),
                   label: Text(
                     'New Envelope',
@@ -576,7 +580,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _EmptyState(
                   text: 'No growth envelopes yet. Create envelopes to track investments, SIPs, and savings.',
                   actionLabel: 'Create Growth Envelope',
-                  onAction: () => _openEditBudgetModal(),
+                  onAction: () => _openEditBudgetModal(null, CategoryType.investment),
                 )
               else
                 ...controller.investmentCategories.map((cat) {

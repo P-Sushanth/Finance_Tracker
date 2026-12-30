@@ -138,7 +138,7 @@ void main() {
       final mockClient = MockClient((request) async {
         return http.Response(
           json.encode({
-            'version_code': 2,
+            'version_code': 3,
             'version_name': '1.1.0',
             'apk_url': 'https://github.com/personal/finance_tracker/releases/download/v1.1.0/app-release.apk',
             'release_notes': 'Added new investment infographics and fast CSV export.',
@@ -151,8 +151,8 @@ void main() {
       final updateService = UpdateService(mockClient);
       final updateInfo = await updateService.checkForUpdate();
 
-      expect(updateInfo.currentVersionCode, equals(1));
-      expect(updateInfo.latestVersionCode, equals(2));
+      expect(updateInfo.currentVersionCode, equals(UpdateService.currentVersionCode));
+      expect(updateInfo.latestVersionCode, equals(3));
       expect(updateInfo.latestVersionName, equals('1.1.0'));
       expect(updateInfo.isUpdateAvailable, isTrue);
       expect(updateInfo.apkUrl, contains('app-release.apk'));
@@ -163,8 +163,8 @@ void main() {
       final mockClient = MockClient((request) async {
         return http.Response(
           json.encode({
-            'version_code': 1,
-            'version_name': '1.0.0',
+            'version_code': UpdateService.currentVersionCode,
+            'version_name': UpdateService.currentVersionName,
             'apk_url': 'https://github.com/personal/finance_tracker/releases/download/v1.0.0/app-release.apk',
             'release_notes': 'Initial release.',
           }),
@@ -176,8 +176,8 @@ void main() {
       final updateService = UpdateService(mockClient);
       final updateInfo = await updateService.checkForUpdate();
 
-      expect(updateInfo.currentVersionCode, equals(1));
-      expect(updateInfo.latestVersionCode, equals(1));
+      expect(updateInfo.currentVersionCode, equals(UpdateService.currentVersionCode));
+      expect(updateInfo.latestVersionCode, equals(UpdateService.currentVersionCode));
       expect(updateInfo.isUpdateAvailable, isFalse);
     });
   });
@@ -206,7 +206,7 @@ void main() {
       final mockClient = MockClient((request) async {
         return http.Response(
           json.encode({
-            'version_code': 2,
+            'version_code': 3,
             'version_name': '1.2.0',
             'apk_url': 'https://github.com/personal/finance_tracker/releases/download/v1.2.0/app-release.apk',
             'release_notes': 'Bug fixes and performance improvements.',

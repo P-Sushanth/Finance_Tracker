@@ -4,6 +4,7 @@ import '../../core/constants/app_colors.dart';
 import '../backup/backup_service.dart';
 import '../backup/update_service.dart';
 import '../budget/budget_controller.dart';
+import '../categories/category_limits_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   final BudgetController controller;
@@ -28,12 +29,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _isCheckingUpdate = false;
   bool _isExporting = false;
   bool _isRestoring = false;
+  String _versionLabel = 'Version ${UpdateService.currentVersionName} (Build ${UpdateService.currentVersionCode})';
 
   @override
   void initState() {
     super.initState();
     _backupService = widget.backupService ?? BackupService();
     _updateService = widget.updateService ?? UpdateService();
+    _loadInstalledVersion();
+  }
+
+  Future<void> _loadInstalledVersion() async {
+    final installed = await _updateService.getInstalledVersion();
+    if (!mounted) return;
+    setState(() {
+      _versionLabel = 'Version ${installed.versionName} (Build ${installed.versionCode})';
+    });
   }
 
   Future<void> _handleExportJson() async {
@@ -252,12 +263,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 onPressed: () {
                   Navigator.of(ctx).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Download URL: ${info.apkUrl}'),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
+                  _downloadAndInstallUpdate(info);
                 },
                 child: const Text('Download APK', style: TextStyle(fontWeight: FontWeight.w700)),
               ),
@@ -266,8 +272,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('App is up to date (v1.0.0).'),
+          SnackBar(
+            content: Text('App is up to date (v${info.currentVersionName}).'),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -276,7 +282,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Update check: Offline or server unreachable.'),
+            content: Text('Update check failed: Offline or server unreachable.'),
             backgroundColor: AppColors.textSecondaryLight,
             behavior: SnackBarBehavior.floating,
           ),
@@ -284,6 +290,93 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
     } finally {
       if (mounted) setState(() => _isCheckingUpdate = false);
+    }
+  }
+
+  Future<void> _downloadAndInstallUpdate(AppUpdateInfo info) async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    double progress = 0.0;
+    StateSetter? updateDialogState;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          updateDialogState = setDialogState;
+          final pct = (progress * 100).clamp(0, 100).toStringAsFixed(0);
+          return AlertDialog(
+            backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Text(
+              'Downloading v${info.latestVersionName}',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+                color: isDark ? Colors.white : AppColors.textPrimaryLight,
+              ),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LinearProgressIndicator(
+                  value: progress > 0 ? progress : null,
+                  backgroundColor: isDark ? const Color(0xFF2E3236) : const Color(0xFFE2E0D8),
+                  color: AppColors.sage,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  progress > 0 ? '$pct% downloaded...' : 'Connecting to GitHub...',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+
+    try {
+      final apkPath = await _updateService.downloadApk(
+        info.apkUrl,
+        onProgress: (p) {
+          progress = p;
+          if (mounted) {
+            updateDialogState?.call(() {});
+          }
+        },
+      );
+
+      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+
+      final status = await _updateService.installApk(apkPath);
+      if (!mounted) return;
+
+      if (status == ApkInstallStatus.needsPermission) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Allow "Install unknown apps" for Finance Tracker, then tap Download APK again.'),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 5),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Update failed: $e'),
+            backgroundColor: AppColors.terracotta,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
   }
 
@@ -413,6 +506,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   children: [
+                    _SettingsActionTile(
+                      icon: Icons.tune_rounded,
+                      iconColor: AppColors.sage,
+                      title: 'Category Limits',
+                      subtitle: 'Adjust monthly spending budgets and growth targets for each category.',
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => CategoryLimitsScreen(controller: controller),
+                          ),
+                        );
+                      },
+                    ),
+                    const Divider(height: 16, color: Color(0xFFEAE8E0)),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -473,16 +580,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Column(
+                        Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            const Text(
                               'Personal Finance Tracker',
                               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
                             ),
                             Text(
-                              'Version 1.0.0 (Build 1)',
-                              style: TextStyle(fontSize: 11, color: AppColors.textSecondaryLight),
+                              _versionLabel,
+                              style: const TextStyle(fontSize: 11, color: AppColors.textSecondaryLight),
                             ),
                           ],
                         ),
